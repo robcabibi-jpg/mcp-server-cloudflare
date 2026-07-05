@@ -12,29 +12,56 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    timeout-minutes: 10
+      checks: write
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
       - uses: ./.github/actions/setup
 
       - name: Syncpack lint
         run: pnpm check:deps
+        continue-on-error: false
+      
       - name: Run linter
         run: pnpm check:turbo
+        continue-on-error: false
+      
       - name: Run linter (formatting)
         run: pnpm check:format
+        continue-on-error: false
+      
       - name: Run tests
         run: pnpm test
+        continue-on-error: false
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          retention-days: 30
+          if-no-files-found: ignore
 
   build-workers:
     name: Build Workers
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
       - uses: ./.github/actions/setup
 
       - name: Build Workers
+        run: pnpm turbo build -- --dry-run
+        continue-on-error: false
+      
+      - name: Validate deployment (staging)
         run: pnpm turbo deploy -- -e staging --dry-run
+        continue-on-error: false

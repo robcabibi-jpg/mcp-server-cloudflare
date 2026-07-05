@@ -13,25 +13,48 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-    timeout-minutes: 10
+    timeout-minutes: 15
     concurrency: ${{ github.workflow }}-deploy-staging
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
       - uses: ./.github/actions/setup
 
       # Run tests & checks before deploying
       - name: Syncpack lint
         run: pnpm check:deps
+        continue-on-error: false
+      
       - name: Run linter
         run: pnpm check:turbo
+        continue-on-error: false
+      
       - name: Run linter (formatting)
         run: pnpm check:format
+        continue-on-error: false
+      
       - name: Run tests
         run: pnpm test
+        continue-on-error: false
+
+      - name: Build Workers
+        run: pnpm turbo build
+        continue-on-error: false
 
       - name: Deploy Workers (staging)
         run: pnpm turbo deploy -- -e staging
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        continue-on-error: false
+      
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-logs
+          retention-days: 7
+          if-no-files-found: ignore
